@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aplikasi Daftar Hadir</title>
+    <title>Aplikasi Daftar Hadir Realtime</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -17,7 +17,6 @@
             margin: auto;
             box-shadow: 0 0 10px rgba(0,0,0,0.1);
         }
-        /* Judul Rata Tengah */
         .header-title {
             text-align: center;
             font-weight: bold;
@@ -97,7 +96,6 @@
         table.daftar-hadir th {
             background-color: #e0e0e0;
         }
-        /* Rata Tengah Dropdown Absensi */
         .status-select {
             width: 100%;
             font-size: 11px;
@@ -114,13 +112,39 @@
             text-align: left !important;
             white-space: nowrap;
         }
+        .rekap-col {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            min-width: 28px;
+        }
         .hint {
             font-size: 10px;
             color: #555;
             margin-top: 2px;
         }
+
+        /* KHUSUS CETAK / PRINT / PDF */
         @media print {
             .form-container { display: none; }
+            
+            .info-sekolah input, 
+            .info-sekolah select {
+                border: none !important;
+                outline: none !important;
+                background: transparent !important;
+                appearance: none !important;
+                -webkit-appearance: none !important;
+                -moz-appearance: none !important;
+                padding: 0 !important;
+                font-weight: bold;
+                font-size: 14px;
+                color: #000;
+            }
+
+            .info-sekolah select::-ms-expand {
+                display: none;
+            }
+
             .status-select {
                 border: none;
                 background: transparent;
@@ -134,13 +158,12 @@
     </style>
 
     <!-- Firebase SDK -->
-    <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/12.17.1/firebase-analytics.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 </head>
 <body>
 
 <div class="container">
-    <!-- Judul Rata Tengah -->
     <div class="header-title">DAFTAR HADIR</div>
 
     <!-- Header Info -->
@@ -149,7 +172,7 @@
             <tr>
                 <td>Sekolah</td>
                 <td>:</td>
-                <td><input type="text" id="inputSekolah" placeholder="Nama Sekolah" onchange="simpanHeader()"></td>
+                <td><input type="text" id="inputSekolah" placeholder="Nama Sekolah" onchange="simpanHeaderGlobal()"></td>
             </tr>
             <tr>
                 <td>Kelas</td>
@@ -175,12 +198,12 @@
             <tr>
                 <td>Tapel</td>
                 <td>:</td>
-                <td><input type="text" id="inputTapel" placeholder="2025/2026" onchange="simpanHeader()"></td>
+                <td><input type="text" id="inputTapel" placeholder="2025/2026" onchange="simpanHeaderGlobal()"></td>
             </tr>
             <tr>
                 <td>Mapel</td>
                 <td>:</td>
-                <td><input type="text" id="inputMapel" placeholder="Mata Pelajaran" onchange="simpanHeader()"></td>
+                <td><input type="text" id="inputMapel" placeholder="Mata Pelajaran" onchange="simpanMapelKelas()"></td>
             </tr>
         </table>
     </div>
@@ -222,30 +245,17 @@
     <!-- Tabel Daftar Hadir -->
     <table class="daftar-hadir">
         <thead>
-            <tr id="rowHeader1">
-                <!-- Header NO, NAMA, L/P disatukan dengan Pertemuan dalam 1 baris utama -->
-            </tr>
-            <tr id="rowHeader2">
-                <!-- Sub Header Tanggal Pertemuan -->
-            </tr>
+            <tr id="rowHeader1"></tr>
+            <tr id="rowHeader2"></tr>
         </thead>
-        <tbody id="tabelSiswa">
-            <!-- Diisi Otomatis Sesuai Data Siswa yang Di-import -->
-        </tbody>
+        <tbody id="tabelSiswa"></tbody>
     </table>
 </div>
 
 <script>
-   const firebaseConfig = {
-    apiKey: "AIzaSyCefTplKVBgaX13JHgcAbtviFAV0X84Zq4",
-    authDomain: "daftar-hadir-4ced5.firebaseapp.com",
-    databaseURL: "https://daftar-hadir-4ced5-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "daftar-hadir-4ced5",
-    storageBucket: "daftar-hadir-4ced5.firebasestorage.app",
-    messagingSenderId: "119351777302",
-    appId: "1:119351777302:web:3993871ced74fa151abd37",
-    measurementId: "G-JBWD0S91PS"
-  };
+    const firebaseConfig = {
+        databaseURL: "https://daftar-hadir-default-rtdb.firebaseio.com/"
+    };
     
     let db = null;
     try {
@@ -258,35 +268,91 @@
     let kelasAktif = "8C";
     const today = new Date();
     let bulanAktif = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
+    
+    // Menyimpan penunjuk listener Firebase yang aktif
+    let activeRef = null;
 
+    let headerGlobalInfo = { sekolah: "", tapel: "" };
+    let mapelPerKelas = {}; 
+
+    // Tempat menyimpan data terisolasi untuk kelas yang sedang dibuka
     let dataKelas = {
-        sekolah: "",
-        tapel: "",
-        mapel: "",
         pertemuanList: [],
         tanggal: {},
         siswa: []
     };
 
+    function initHeaderListeners() {
+        if (db) {
+            db.ref('info_global').on('value', (snapshot) => {
+                const val = snapshot.val();
+                if (val) {
+                    headerGlobalInfo = val;
+                    document.getElementById("inputSekolah").value = headerGlobalInfo.sekolah || "";
+                    document.getElementById("inputTapel").value = headerGlobalInfo.tapel || "";
+                }
+            });
+
+            db.ref('mapel_kelas').on('value', (snapshot) => {
+                const val = snapshot.val();
+                if (val) {
+                    mapelPerKelas = val;
+                    document.getElementById("inputMapel").value = mapelPerKelas[kelasAktif] || "";
+                }
+            });
+        } else {
+            const localGlobal = localStorage.getItem("info_global");
+            if (localGlobal) {
+                headerGlobalInfo = JSON.parse(localGlobal);
+                document.getElementById("inputSekolah").value = headerGlobalInfo.sekolah || "";
+                document.getElementById("inputTapel").value = headerGlobalInfo.tapel || "";
+            }
+
+            const localMapel = localStorage.getItem("mapel_kelas");
+            if (localMapel) {
+                mapelPerKelas = JSON.parse(localMapel);
+                document.getElementById("inputMapel").value = mapelPerKelas[kelasAktif] || "";
+            }
+        }
+    }
+
+    function simpanHeaderGlobal() {
+        headerGlobalInfo.sekolah = document.getElementById("inputSekolah").value;
+        headerGlobalInfo.tapel = document.getElementById("inputTapel").value;
+
+        localStorage.setItem("info_global", JSON.stringify(headerGlobalInfo));
+        if (db) db.ref('info_global').set(headerGlobalInfo);
+    }
+
+    function simpanMapelKelas() {
+        mapelPerKelas[kelasAktif] = document.getElementById("inputMapel").value;
+
+        localStorage.setItem("mapel_kelas", JSON.stringify(mapelPerKelas));
+        if (db) db.ref('mapel_kelas').set(mapelPerKelas);
+    }
+
     function gantiKelas() {
         kelasAktif = document.getElementById("selectKelas").value;
-        muatDataKelas();
+        document.getElementById("inputMapel").value = mapelPerKelas[kelasAktif] || "";
+        
+        // Reset memori sementara sebelum memuat data baru
+        dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+        
+        muatDataKelasRealtime();
     }
 
     function gantiBulan() {
         bulanAktif = document.getElementById("selectBulan").value;
-        muatDataKelas();
+        dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+        muatDataKelasRealtime();
     }
 
     function renderTabel() {
-        document.getElementById("inputSekolah").value = dataKelas.sekolah || "";
-        document.getElementById("inputTapel").value = dataKelas.tapel || "";
-        document.getElementById("inputMapel").value = dataKelas.mapel || "";
         document.getElementById("selectBulan").value = bulanAktif;
 
         const listP = dataKelas.pertemuanList || [];
+        const tglMap = dataKelas.tanggal || {};
 
-        // 1. Render Header Pertemuan Sejajar di Kolom Setelah L/P
         const rowHeader1 = document.getElementById("rowHeader1");
         const rowHeader2 = document.getElementById("rowHeader2");
 
@@ -294,41 +360,57 @@
         rowHeader2.innerHTML = "";
 
         if (listP.length > 0) {
-            // Jika ada pertemuan, NO, NAMA, L/P mengambil rowspan 2 agar pas dengan sub-header tanggal
             rowHeader1.innerHTML = `
                 <th rowspan="2" style="width: 4%;">NO</th>
-                <th rowspan="2" style="width: 35%;">NAMA</th>
-                <th rowspan="2" style="width: 5%;">L/P</th>
+                <th rowspan="2" style="width: 30%;">NAMA</th>
+                <th rowspan="2" style="width: 4%;">L/P</th>
                 <th colspan="${listP.length}">PERTEMUAN KE-</th>
+                <th colspan="4">JUMLAH</th>
             `;
 
             listP.forEach(p => {
-                const tglFormatted = (dataKelas.tanggal && dataKelas.tanggal[p]) ? dataKelas.tanggal[p] : "-";
-                rowHeader2.innerHTML += `<th style="min-width:45px;">${p}<br><span style="font-weight:normal; font-size:10px;">${tglFormatted}</span></th>`;
+                const tglFormatted = tglMap[p] ? tglMap[p] : "-";
+                rowHeader2.innerHTML += `<th style="min-width:40px;">${p}<br><span style="font-weight:normal; font-size:10px;">${tglFormatted}</span></th>`;
             });
+
+            rowHeader2.innerHTML += `
+                <th class="rekap-col">H</th>
+                <th class="rekap-col">I</th>
+                <th class="rekap-col">S</th>
+                <th class="rekap-col">A</th>
+            `;
         } else {
-            // Jika belum ada pertemuan
             rowHeader1.innerHTML = `
                 <th style="width: 4%;">NO</th>
-                <th style="width: 35%;">NAMA</th>
-                <th style="width: 5%;">L/P</th>
+                <th style="width: 30%;">NAMA</th>
+                <th style="width: 4%;">L/P</th>
+                <th class="rekap-col">H</th>
+                <th class="rekap-col">I</th>
+                <th class="rekap-col">S</th>
+                <th class="rekap-col">A</th>
             `;
         }
 
-        // 2. Render Baris Siswa Sesuai Data Import
         const tbody = document.getElementById("tabelSiswa");
         tbody.innerHTML = "";
 
         if (!dataKelas.siswa || dataKelas.siswa.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="${3 + (listP.length || 1)}" style="padding:15px; color:#777;">Belum ada data siswa. Silakan import dari Excel di atas.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${7 + (listP.length || 0)}" style="padding:15px; color:#777;">Belum ada data siswa untuk <strong>Kelas ${kelasAktif}</strong>. Silakan Paste Data Excel dan Klik Import Siswa.</td></tr>`;
             return;
         }
 
         dataKelas.siswa.forEach((s, i) => {
             let kolomPertemuan = "";
+            let totalH = 0, totalI = 0, totalS = 0, totalA = 0;
+
             listP.forEach(p => {
                 const statusVal = (s.kehadiran && s.kehadiran[p]) ? s.kehadiran[p] : "H";
                 
+                if (statusVal === 'H') totalH++;
+                else if (statusVal === 'I') totalI++;
+                else if (statusVal === 'S') totalS++;
+                else if (statusVal === 'A') totalA++;
+
                 kolomPertemuan += `
                     <td>
                         <select class="status-select" onchange="updateKehadiran(${i}, ${p}, this.value)">
@@ -347,6 +429,10 @@
                     <td class="nama-col">${s.nama}</td>
                     <td>${s.gender}</td>
                     ${kolomPertemuan}
+                    <td class="rekap-col">${totalH}</td>
+                    <td class="rekap-col">${totalI}</td>
+                    <td class="rekap-col">${totalS}</td>
+                    <td class="rekap-col">${totalA}</td>
                 </tr>
             `;
         });
@@ -401,16 +487,16 @@
         const formatted = String(t.getDate()).padStart(2, '0') + '/' + String(t.getMonth() + 1).padStart(2, '0');
 
         if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
+        if (!dataKelas.tanggal) dataKelas.tanggal = {};
+
         if (!dataKelas.pertemuanList.includes(p)) {
             dataKelas.pertemuanList.push(p);
             dataKelas.pertemuanList.sort((a, b) => a - b);
         }
 
-        if (!dataKelas.tanggal) dataKelas.tanggal = {};
         dataKelas.tanggal[p] = formatted;
 
-        // Auto-Hadir untuk pertemuan baru yang diinput
-        if (dataKelas.siswa) {
+        if (dataKelas.siswa && dataKelas.siswa.length > 0) {
             dataKelas.siswa.forEach(s => {
                 if (!s.kehadiran) s.kehadiran = {};
                 if (!s.kehadiran[p]) s.kehadiran[p] = "H";
@@ -428,47 +514,67 @@
         simpanKeDatabase();
     }
 
-    function simpanHeader() {
-        dataKelas.sekolah = document.getElementById("inputSekolah").value;
-        dataKelas.tapel = document.getElementById("inputTapel").value;
-        dataKelas.mapel = document.getElementById("inputMapel").value;
-        simpanKeDatabase();
-    }
-
     function simpanKeDatabase() {
-        renderTabel();
         const key = `daftar_hadir_${kelasAktif}_${bulanAktif}`;
         localStorage.setItem(key, JSON.stringify(dataKelas));
-        if (db) db.ref(`absensi/${kelasAktif}/${bulanAktif}`).set(dataKelas);
+        
+        // Simpan langsung pada path unik kelas dan bulan
+        if (db) {
+            db.ref(`absensi/${kelasAktif}/${bulanAktif}`).set(dataKelas);
+        }
     }
 
-    function muatDataKelas() {
+    function muatDataKelasRealtime() {
+        // Lepas/Matikan koneksi listener Firebase dari kelas sebelumnya
+        if (activeRef) {
+            activeRef.off();
+            activeRef = null;
+        }
+
         if (db) {
-            db.ref(`absensi/${kelasAktif}/${bulanAktif}`).once('value').then((snapshot) => {
+            activeRef = db.ref(`absensi/${kelasAktif}/${bulanAktif}`);
+            activeRef.on('value', (snapshot) => {
                 const val = snapshot.val();
-                dataKelas = val ? val : { sekolah: "", tapel: "", mapel: "", pertemuanList: [], tanggal: {}, siswa: [] };
-                if (!dataKelas.siswa) dataKelas.siswa = [];
-                if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
+                
+                // Pastikan struktur tersimpan terpisah untuk setiap kelas
+                if (val) {
+                    dataKelas = val;
+                    if (!dataKelas.siswa) dataKelas.siswa = [];
+                    if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
+                    if (!dataKelas.tanggal) dataKelas.tanggal = {};
+                } else {
+                    dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+                }
+                
                 renderTabel();
             });
         } else {
             const key = `daftar_hadir_${kelasAktif}_${bulanAktif}`;
             const local = localStorage.getItem(key);
-            dataKelas = local ? JSON.parse(local) : { sekolah: "", tapel: "", mapel: "", pertemuanList: [], tanggal: {}, siswa: [] };
+            if (local) {
+                dataKelas = JSON.parse(local);
+                if (!dataKelas.siswa) dataKelas.siswa = [];
+                if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
+                if (!dataKelas.tanggal) dataKelas.tanggal = {};
+            } else {
+                dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+            }
             renderTabel();
         }
     }
 
     function hapusSemuaDataKelas() {
         if (confirm(`Yakin ingin mengosongkan seluruh data untuk Kelas ${kelasAktif} pada Bulan ${bulanAktif}?`)) {
-            dataKelas = { sekolah: "", tapel: "", mapel: "", pertemuanList: [], tanggal: {}, siswa: [] };
+            dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
             simpanKeDatabase();
         }
     }
 
+    // Inisialisasi awal saat aplikasi dijalankan
     document.getElementById("setTanggalVal").valueAsDate = new Date();
     document.getElementById("selectBulan").value = bulanAktif;
-    muatDataKelas();
+    initHeaderListeners();
+    muatDataKelasRealtime();
 </script>
 
 </body>
