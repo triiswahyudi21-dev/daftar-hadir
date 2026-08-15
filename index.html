@@ -166,7 +166,7 @@
         }
     </style>
 
-    <!-- Firebase SDK -->
+    <!-- Firebase SDK v8 -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 </head>
@@ -263,16 +263,25 @@
 </div>
 
 <script>
+    // ISI DENGAN KONFIGURASI DARI FIREBASE CONSOLE ANDA
     const firebaseConfig = {
-        databaseURL: "https://daftar-hadir-default-rtdb.firebaseio.com/"
-    };
-    
+       const firebaseConfig = {
+  apiKey: "AIzaSyCefTplKVBgaX13JHgcAbtviFAV0X84Zq4",
+  authDomain: "daftar-hadir-4ced5.firebaseapp.com",
+  databaseURL: "https://daftar-hadir-4ced5-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "daftar-hadir-4ced5",
+  storageBucket: "daftar-hadir-4ced5.firebasestorage.app",
+  messagingSenderId: "119351777302",
+  appId: "1:119351777302:web:3993871ced74fa151abd37",
+  measurementId: "G-JBWD0S91PS"
+};
     let db = null;
     try {
         firebase.initializeApp(firebaseConfig);
         db = firebase.database();
+        console.log("Terhubung ke Firebase Realtime Database!");
     } catch(e) {
-        console.log("Firebase Offline - Menggunakan LocalStorage");
+        console.warn("Firebase Offline / Gagal Terhubung - Menggunakan LocalStorage", e);
     }
 
     let kelasAktif = "8C";
