@@ -122,6 +122,15 @@
             color: #555;
             margin-top: 2px;
         }
+        .badge-info {
+            display: inline-block;
+            background-color: #17a2b8;
+            color: white;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-left: 5px;
+        }
 
         /* KHUSUS CETAK / PRINT / PDF */
         @media print {
@@ -210,15 +219,16 @@
 
     <!-- Panel Input -->
     <div class="form-container">
-        <strong>1. IMPORT DATA SISWA (DINAMIS SESUAI JUMLAH EXCEL)</strong>
+        <strong>1. MASTER DATA SISWA (CUKUP INPUT 1 KALI PER KELAS)</strong>
+        <span id="statusMasterSiswa" class="badge-info">Memuat...</span>
         <div style="margin-top: 8px;">
             <div class="form-group">
                 <label>Paste Data Excel (Nama + JK)</label>
                 <textarea id="rawExcel" placeholder="Copy 2 kolom di Excel (Nama & L/P), lalu Paste di sini"></textarea>
-                <div class="hint">*Format Excel: Kolom 1 = Nama, Kolom 2 = L/P</div>
+                <div class="hint">*Cukup lakukan 1x per kelas. Data tersimpan permanen.</div>
             </div>
             <div class="form-group" style="padding-top: 18px;">
-                <button onclick="tambahSiswaExcel()">+ Import Siswa</button>
+                <button onclick="simpanMasterSiswaExcel()">+ Simpan / Update Master Siswa</button>
             </div>
         </div>
 
@@ -269,17 +279,17 @@
     const today = new Date();
     let bulanAktif = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
     
-    // Menyimpan penunjuk listener Firebase yang aktif
-    let activeRef = null;
+    let activeRefAbsensi = null;
+    let activeRefMaster = null;
 
     let headerGlobalInfo = { sekolah: "", tapel: "" };
     let mapelPerKelas = {}; 
 
-    // Tempat menyimpan data terisolasi untuk kelas yang sedang dibuka
+    let masterSiswaKelas = [];
     let dataKelas = {
         pertemuanList: [],
         tanggal: {},
-        siswa: []
+        kehadiranSiswa: {}
     };
 
     function initHeaderListeners() {
@@ -335,16 +345,82 @@
         kelasAktif = document.getElementById("selectKelas").value;
         document.getElementById("inputMapel").value = mapelPerKelas[kelasAktif] || "";
         
-        // Reset memori sementara sebelum memuat data baru
-        dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+        masterSiswaKelas = [];
+        dataKelas = { pertemuanList: [], tanggal: {}, kehadiranSiswa: {} };
         
+        muatMasterSiswa();
         muatDataKelasRealtime();
     }
 
     function gantiBulan() {
         bulanAktif = document.getElementById("selectBulan").value;
-        dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+        dataKelas = { pertemuanList: [], tanggal: {}, kehadiranSiswa: {} };
         muatDataKelasRealtime();
+    }
+
+    function muatMasterSiswa() {
+        if (activeRefMaster && db) {
+            activeRefMaster.off();
+            activeRefMaster = null;
+        }
+
+        const statusBadge = document.getElementById("statusMasterSiswa");
+
+        if (db) {
+            activeRefMaster = db.ref(`master_siswa/${kelasAktif}`);
+            activeRefMaster.on('value', (snapshot) => {
+                const val = snapshot.val();
+                masterSiswaKelas = val || [];
+                statusBadge.innerText = masterSiswaKelas.length > 0 ? `${masterSiswaKelas.length} Siswa Tersimpan` : "Belum Ada Data Siswa";
+                renderTabel();
+            });
+        } else {
+            const keyMaster = `master_siswa_${kelasAktif}`;
+            const localMaster = localStorage.getItem(keyMaster);
+            masterSiswaKelas = localMaster ? JSON.parse(localMaster) : [];
+            statusBadge.innerText = masterSiswaKelas.length > 0 ? `${masterSiswaKelas.length} Siswa Tersimpan` : "Belum Ada Data Siswa";
+            renderTabel();
+        }
+    }
+
+    function simpanMasterSiswaExcel() {
+        const raw = document.getElementById("rawExcel").value.trim();
+        if (!raw) {
+            alert("Harap tempelkan (paste) data Excel berisi Nama dan L/P lebih dulu!");
+            return;
+        }
+
+        const lines = raw.split(/\r?\n/);
+        masterSiswaKelas = [];
+
+        for (let line of lines) {
+            const cols = line.split(/\t/);
+            const nama = cols[0] ? cols[0].trim() : "";
+            let gender = cols[1] ? cols[1].trim().toUpperCase() : "L";
+
+            if (gender.includes("P") || gender.includes("PEREMPUAN")) {
+                gender = "P";
+            } else {
+                gender = "L";
+            }
+
+            if (nama !== "") {
+                masterSiswaKelas.push({
+                    id: 's_' + Math.random().toString(36).substr(2, 9),
+                    nama: nama,
+                    gender: gender
+                });
+            }
+        }
+
+        document.getElementById("rawExcel").value = "";
+
+        const keyMaster = `master_siswa_${kelasAktif}`;
+        localStorage.setItem(keyMaster, JSON.stringify(masterSiswaKelas));
+        if (db) db.ref(`master_siswa/${kelasAktif}`).set(masterSiswaKelas);
+
+        renderTabel();
+        alert(`Berhasil menyimpan ${masterSiswaKelas.length} master siswa untuk Kelas ${kelasAktif}`);
     }
 
     function renderTabel() {
@@ -352,6 +428,7 @@
 
         const listP = dataKelas.pertemuanList || [];
         const tglMap = dataKelas.tanggal || {};
+        const khMap = dataKelas.kehadiranSiswa || {};
 
         const rowHeader1 = document.getElementById("rowHeader1");
         const rowHeader2 = document.getElementById("rowHeader2");
@@ -394,17 +471,19 @@
         const tbody = document.getElementById("tabelSiswa");
         tbody.innerHTML = "";
 
-        if (!dataKelas.siswa || dataKelas.siswa.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="${7 + (listP.length || 0)}" style="padding:15px; color:#777;">Belum ada data siswa untuk <strong>Kelas ${kelasAktif}</strong>. Silakan Paste Data Excel dan Klik Import Siswa.</td></tr>`;
+        if (!masterSiswaKelas || masterSiswaKelas.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="${7 + (listP.length || 0)}" style="padding:15px; color:#777;">Belum ada master data siswa untuk <strong>Kelas ${kelasAktif}</strong>. Silakan Paste Data Excel (Nama + L/P) 1 kali saja di atas.</td></tr>`;
             return;
         }
 
-        dataKelas.siswa.forEach((s, i) => {
+        masterSiswaKelas.forEach((s, i) => {
             let kolomPertemuan = "";
             let totalH = 0, totalI = 0, totalS = 0, totalA = 0;
 
+            const sKehadiran = khMap[s.id] || {};
+
             listP.forEach(p => {
-                const statusVal = (s.kehadiran && s.kehadiran[p]) ? s.kehadiran[p] : "H";
+                const statusVal = sKehadiran[p] ? sKehadiran[p] : "H";
                 
                 if (statusVal === 'H') totalH++;
                 else if (statusVal === 'I') totalI++;
@@ -413,7 +492,7 @@
 
                 kolomPertemuan += `
                     <td>
-                        <select class="status-select" onchange="updateKehadiran(${i}, ${p}, this.value)">
+                        <select class="status-select" onchange="updateKehadiran('${s.id}', ${p}, this.value)">
                             <option value="H" ${statusVal === 'H' ? 'selected' : ''}>H</option>
                             <option value="I" ${statusVal === 'I' ? 'selected' : ''}>I</option>
                             <option value="S" ${statusVal === 'S' ? 'selected' : ''}>S</option>
@@ -438,42 +517,6 @@
         });
     }
 
-    function tambahSiswaExcel() {
-        const raw = document.getElementById("rawExcel").value.trim();
-        if (!raw) return;
-
-        const lines = raw.split(/\r?\n/);
-        dataKelas.siswa = [];
-
-        for (let line of lines) {
-            const cols = line.split(/\t/);
-            const nama = cols[0] ? cols[0].trim() : "";
-            let gender = cols[1] ? cols[1].trim().toUpperCase() : "L";
-
-            if (gender.includes("P") || gender.includes("PEREMPUAN")) {
-                gender = "P";
-            } else {
-                gender = "L";
-            }
-
-            if (nama !== "") {
-                let kehadiranDefault = {};
-                (dataKelas.pertemuanList || []).forEach(p => {
-                    kehadiranDefault[p] = "H";
-                });
-
-                dataKelas.siswa.push({
-                    nama: nama,
-                    gender: gender,
-                    kehadiran: kehadiranDefault
-                });
-            }
-        }
-
-        document.getElementById("rawExcel").value = "";
-        simpanKeDatabase();
-    }
-
     function setTanggalOtomatis() {
         const p = parseInt(document.getElementById("setPertemuanKe").value);
         const rawTgl = document.getElementById("setTanggalVal").value;
@@ -488,6 +531,7 @@
 
         if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
         if (!dataKelas.tanggal) dataKelas.tanggal = {};
+        if (!dataKelas.kehadiranSiswa) dataKelas.kehadiranSiswa = {};
 
         if (!dataKelas.pertemuanList.includes(p)) {
             dataKelas.pertemuanList.push(p);
@@ -496,21 +540,23 @@
 
         dataKelas.tanggal[p] = formatted;
 
-        if (dataKelas.siswa && dataKelas.siswa.length > 0) {
-            dataKelas.siswa.forEach(s => {
-                if (!s.kehadiran) s.kehadiran = {};
-                if (!s.kehadiran[p]) s.kehadiran[p] = "H";
-            });
-        }
+        masterSiswaKelas.forEach(s => {
+            if (!dataKelas.kehadiranSiswa[s.id]) {
+                dataKelas.kehadiranSiswa[s.id] = {};
+            }
+            if (!dataKelas.kehadiranSiswa[s.id][p]) {
+                dataKelas.kehadiranSiswa[s.id][p] = "H";
+            }
+        });
 
         document.getElementById("setPertemuanKe").value = "";
         simpanKeDatabase();
     }
 
-    function updateKehadiran(indexSiswa, p, val) {
-        if (!dataKelas.siswa[indexSiswa]) return;
-        if (!dataKelas.siswa[indexSiswa].kehadiran) dataKelas.siswa[indexSiswa].kehadiran = {};
-        dataKelas.siswa[indexSiswa].kehadiran[p] = val;
+    function updateKehadiran(siswaId, p, val) {
+        if (!dataKelas.kehadiranSiswa) dataKelas.kehadiranSiswa = {};
+        if (!dataKelas.kehadiranSiswa[siswaId]) dataKelas.kehadiranSiswa[siswaId] = {};
+        dataKelas.kehadiranSiswa[siswaId][p] = val;
         simpanKeDatabase();
     }
 
@@ -518,32 +564,29 @@
         const key = `daftar_hadir_${kelasAktif}_${bulanAktif}`;
         localStorage.setItem(key, JSON.stringify(dataKelas));
         
-        // Simpan langsung pada path unik kelas dan bulan
         if (db) {
             db.ref(`absensi/${kelasAktif}/${bulanAktif}`).set(dataKelas);
         }
     }
 
     function muatDataKelasRealtime() {
-        // Lepas/Matikan koneksi listener Firebase dari kelas sebelumnya
-        if (activeRef) {
-            activeRef.off();
-            activeRef = null;
+        if (activeRefAbsensi && db) {
+            activeRefAbsensi.off();
+            activeRefAbsensi = null;
         }
 
         if (db) {
-            activeRef = db.ref(`absensi/${kelasAktif}/${bulanAktif}`);
-            activeRef.on('value', (snapshot) => {
+            activeRefAbsensi = db.ref(`absensi/${kelasAktif}/${bulanAktif}`);
+            activeRefAbsensi.on('value', (snapshot) => {
                 const val = snapshot.val();
                 
-                // Pastikan struktur tersimpan terpisah untuk setiap kelas
                 if (val) {
                     dataKelas = val;
-                    if (!dataKelas.siswa) dataKelas.siswa = [];
                     if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
                     if (!dataKelas.tanggal) dataKelas.tanggal = {};
+                    if (!dataKelas.kehadiranSiswa) dataKelas.kehadiranSiswa = {};
                 } else {
-                    dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+                    dataKelas = { pertemuanList: [], tanggal: {}, kehadiranSiswa: {} };
                 }
                 
                 renderTabel();
@@ -553,27 +596,28 @@
             const local = localStorage.getItem(key);
             if (local) {
                 dataKelas = JSON.parse(local);
-                if (!dataKelas.siswa) dataKelas.siswa = [];
                 if (!dataKelas.pertemuanList) dataKelas.pertemuanList = [];
                 if (!dataKelas.tanggal) dataKelas.tanggal = {};
+                if (!dataKelas.kehadiranSiswa) dataKelas.kehadiranSiswa = {};
             } else {
-                dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+                dataKelas = { pertemuanList: [], tanggal: {}, kehadiranSiswa: {} };
             }
             renderTabel();
         }
     }
 
     function hapusSemuaDataKelas() {
-        if (confirm(`Yakin ingin mengosongkan seluruh data untuk Kelas ${kelasAktif} pada Bulan ${bulanAktif}?`)) {
-            dataKelas = { pertemuanList: [], tanggal: {}, siswa: [] };
+        if (confirm(`Yakin ingin mengosongkan tanggal pertemuan & absensi Kelas ${kelasAktif} pada Bulan ${bulanAktif}? (Master nama siswa tidak akan terhapus)`)) {
+            dataKelas = { pertemuanList: [], tanggal: {}, kehadiranSiswa: {} };
             simpanKeDatabase();
         }
     }
 
-    // Inisialisasi awal saat aplikasi dijalankan
+    // Inisialisasi awal saat aplikasi dibuka
     document.getElementById("setTanggalVal").valueAsDate = new Date();
     document.getElementById("selectBulan").value = bulanAktif;
     initHeaderListeners();
+    muatMasterSiswa();
     muatDataKelasRealtime();
 </script>
 
