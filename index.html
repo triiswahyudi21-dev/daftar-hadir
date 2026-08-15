@@ -3,283 +3,433 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aplikasi Daftar Hadir Realtime</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-            background-color: #f4f4f9;
-        }
-        .container {
-            max-width: 1200px;
-            background: white;
-            padding: 25px;
-            margin: auto;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-        }
-        .header-title {
-            text-align: center;
-            font-weight: bold;
-            font-size: 24px;
-            margin-bottom: 20px;
-            text-transform: UPPERCASE;
-        }
-        .info-sekolah table {
-            border: none;
-            width: auto;
-            margin-bottom: 20px;
-            line-height: 1.0; 
-            border-collapse: collapse;
-        }
-        .info-sekolah td {
-            padding: 3px 8px;
-            border: none;
-            font-weight: bold;
-            font-size: 14px;
-        }
-        .info-sekolah input, .info-sekolah select {
-            padding: 2px 5px;
-            font-size: 14px;
-        }
-        .form-container {
-            background-color: #e9ecef;
-            padding: 15px;
-            margin-bottom: 20px;
-            border-radius: 5px;
-        }
-        .form-group {
-            display: inline-block;
-            margin-right: 15px;
-            margin-bottom: 10px;
-            vertical-align: top;
-        }
-        label {
-            display: block;
-            font-size: 12px;
-            font-weight: bold;
-            margin-bottom: 3px;
-        }
-        input, select, textarea, button {
-            padding: 6px 10px;
-            border: 1px solid #ccc;
-            border-radius: 3px;
-            font-size: 13px;
-        }
-        textarea {
-            resize: vertical;
-            height: 45px;
-            width: 250px;
-        }
-        button {
-            background-color: #28a745;
-            color: white;
-            border: none;
-            cursor: pointer;
-            font-weight: bold;
-            padding: 7px 12px;
-        }
-        button:hover {
-            background-color: #218838;
-        }
-        table.daftar-hadir {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-        }
-        table.daftar-hadir th, table.daftar-hadir td {
-            border: 1px solid #000;
-            padding: 4px;
-            text-align: center;
-            font-size: 12px;
-            vertical-align: middle;
-        }
-        table.daftar-hadir th {
-            background-color: #e0e0e0;
-        }
-        .status-select {
-            width: 100%;
-            font-size: 11px;
-            padding: 1px 0;
-            font-weight: bold;
-            text-align: center;
-            text-align-last: center;
-            -moz-text-align-last: center;
-        }
-        .status-select option {
-            text-align: center;
-        }
-        .nama-col {
-            text-align: left !important;
-            white-space: nowrap;
-        }
-        .rekap-col {
-            background-color: #f8f9fa;
-            font-weight: bold;
-            min-width: 28px;
-        }
-        .hint {
-            font-size: 10px;
-            color: #555;
-            margin-top: 2px;
-        }
-        .badge-info {
-            display: inline-block;
-            background-color: #17a2b8;
-            color: white;
-            font-size: 11px;
-            padding: 2px 6px;
-            border-radius: 3px;
-            margin-left: 5px;
-        }
-
-        /* KHUSUS CETAK / PRINT / PDF */
-        @media print {
-            .form-container { display: none; }
-            
-            .info-sekolah input, 
-            .info-sekolah select {
-                border: none !important;
-                outline: none !important;
-                background: transparent !important;
-                appearance: none !important;
-                -webkit-appearance: none !important;
-                -moz-appearance: none !important;
-                padding: 0 !important;
-                font-weight: bold;
-                font-size: 14px;
-                color: #000;
-            }
-
-            .info-sekolah select::-ms-expand {
-                display: none;
-            }
-
-            .status-select {
-                border: none;
-                background: transparent;
-                appearance: none;
-                -webkit-appearance: none;
-                -moz-appearance: none;
-            }
-            body { background-color: white; }
-            .container { box-shadow: none; padding: 0; }
-        }
-    </style>
-
-    <!-- Firebase SDK v8 -->
+    <title>Sistem Presensi & Absensi Siswa</title>
+    
+    <!-- SDK Firebase (Compatibility Version) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 20px;
+            background-color: #f4f6f9;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        /* SUSUNAN VERTIKAL UNTUK HEADER ATAS INPUT */
+        .header-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 400px;
+            margin-bottom: 20px;
+        }
+
+        .form-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .input-group label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        input[type="text"], input[type="date"], input[type="month"], select, textarea {
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 13px;
+            width: 100%;
+        }
+
+        button {
+            padding: 9px 15px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            font-size: 13px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .badge-status {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            background-color: #e9ecef;
+            color: #495057;
+            font-weight: bold;
+            width: fit-content;
+        }
+
+        /* AREA IDENTITAS KHUSUS CETAK / PRINT (HIDDEN DI LAYAR UTAMA) */
+        .print-header {
+            display: none;
+            margin-bottom: 15px;
+        }
+
+        .print-title {
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+
+        .print-info-table {
+            width: 100%;
+            border: none !important;
+            margin-bottom: 15px;
+            table-layout: fixed;
+        }
+
+        .print-info-table td {
+            border: none !important;
+            padding: 3px 0;
+            text-align: left;
+            font-size: 12px;
+            vertical-align: top;
+        }
+
+        /* AREA TANDA TANGAN (HIDDEN DI LAYAR UTAMA) */
+        .print-footer {
+            display: none;
+            margin-top: 30px;
+            width: 100%;
+        }
+
+        .signature-box {
+            float: right;
+            width: 250px;
+            text-align: left;
+            font-size: 12px;
+        }
+
+        .signature-space {
+            height: 60px;
+        }
+
+        /* --- STYLING TABEL ABSENSI --- */
+        .table-responsive {
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+
+        table.main-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+            font-size: 13px;
+            background-color: #fff;
+        }
+
+        table.main-table th, table.main-table td {
+            padding: 6px 4px;
+            text-align: center;
+            vertical-align: middle;
+            border: 1px solid #ccc;
+        }
+
+        table.main-table th {
+            background-color: #f1f4f8;
+            color: #2c3e50;
+        }
+
+        .col-no {
+            width: 35px;
+            min-width: 35px;
+        }
+
+        .nama-col {
+            text-align: left !important;
+            padding-left: 8px !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+            min-width: 150px;
+        }
+
+        .col-gender {
+            width: 38px;
+            min-width: 38px;
+        }
+
+        .col-pertemuan {
+            width: 38px;
+            min-width: 32px;
+            padding: 4px 2px !important;
+        }
+
+        .status-select {
+            width: 100%;
+            padding: 2px 0;
+            text-align: center;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            background-color: #fff;
+            cursor: pointer;
+        }
+
+        .rekap-col {
+            width: 35px;
+            min-width: 35px;
+            font-weight: bold;
+            background-color: #f8f9fa;
+        }
+
+        /* MODE CETAK / PRINT */
+        @media print {
+            body {
+                background-color: #fff;
+                margin: 0;
+            }
+            .container {
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+            /* Sembunyikan elemen non-cetak */
+            .header-section, .form-container, .badge-status, button, textarea, h2 {
+                display: none !important;
+            }
+            /* Tampilkan Header & Footer Cetak */
+            .print-header {
+                display: block !important;
+            }
+            .print-footer {
+                display: block !important;
+            }
+            table.main-table {
+                font-size: 11px;
+            }
+            table.main-table th, table.main-table td {
+                padding: 4px 2px;
+            }
+            .nama-col {
+                max-width: 160px;
+            }
+            .status-select {
+                border: none;
+                appearance: none;
+                -webkit-appearance: none;
+                background: transparent;
+                font-weight: bold;
+            }
+        }
+    </style>
 </head>
 <body>
 
 <div class="container">
-    <div class="header-title">DAFTAR HADIR</div>
+    <h2>DAFTAR HADIR</h2>
 
-    <!-- Header Info -->
-    <div class="info-sekolah">
-        <table>
+    <!-- HEADER SISI INPUT (LAYAR UTAMA) -->
+    <div class="header-section">
+        <div class="input-group">
+            <label>Sekolah:</label>
+            <input type="text" id="inputSekolah" placeholder="Nama Sekolah" onchange="simpanHeaderGlobal()">
+        </div>
+
+        <div class="input-group">
+            <label>Mapel:</label>
+            <input type="text" id="inputMapel" placeholder="Mata Pelajaran" onchange="simpanMapelKelas()">
+        </div>
+
+        <div class="input-group">
+            <label>Kelas:</label>
+            <select id="selectKelas" onchange="gantiKelas()">
+                <option value="8C">8 C</option>
+                <option value="8D">8 D</option>
+                <option value="9A">9 A</option>
+                <option value="9B">9 B</option>
+                <option value="9C">9 C</option>
+                <option value="9D">9 D</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>Semester:</label>
+            <select id="selectSemester" onchange="simpanHeaderGlobal()">
+                <option value="Ganjil">Ganjil</option>
+                <option value="Genap">Genap</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>Tapel:</label>
+            <input type="text" id="inputTapel" placeholder="Tahun Pelajaran (misal: 2025/2026)" onchange="simpanHeaderGlobal()">
+        </div>
+
+        <div class="input-group">
+            <label>Bulan:</label>
+            <input type="month" id="selectBulan" onchange="gantiBulan()">
+        </div>
+
+        <hr style="width: 100%; margin: 10px 0; border: 0; border-top: 1px solid #ccc;">
+
+        <div class="input-group">
+            <label>Tempat / Kota Cetak:</label>
+            <input type="text" id="inputTempatCetak" placeholder="misal: Jakarta / Bandung" onchange="simpanHeaderGlobal()">
+        </div>
+
+        <div class="input-group">
+            <label>Nama Guru:</label>
+            <input type="text" id="inputNamaGuru" placeholder="Nama Guru Pengampu" onchange="simpanHeaderGlobal()">
+        </div>
+
+        <div class="input-group">
+            <label>NIP Guru:</label>
+            <input type="text" id="inputNipGuru" placeholder="NIP Guru (jika ada)" onchange="simpanHeaderGlobal()">
+        </div>
+
+        <span class="badge-status" id="statusMasterSiswa">Memuat data...</span>
+    </div>
+
+    <!-- IDENTITAS LENGKAP SAAT DICETAK -->
+    <div class="print-header">
+        <div class="print-title">DAFTAR HADIR</div>
+        <table class="print-info-table">
             <tr>
-                <td>Sekolah</td>
-                <td>:</td>
-                <td><input type="text" id="inputSekolah" placeholder="Nama Sekolah" onchange="simpanHeaderGlobal()"></td>
+                <td style="width: 120px;"><strong>Nama Sekolah</strong></td>
+                <td style="width: 15px;">:</td>
+                <td><span id="printSekolah">-</span></td>
             </tr>
             <tr>
-                <td>Kelas</td>
+                <td><strong>Mapel</strong></td>
                 <td>:</td>
-                <td>
-                    <select id="selectKelas" onchange="gantiKelas()">
-                        <option value="8C">8 C</option>
-                        <option value="8D">8 D</option>
-                        <option value="9A">9 A</option>
-                        <option value="9B">9 B</option>
-                        <option value="9C">9 C</option>
-                        <option value="9D">9 D</option>
-                    </select>
-                </td>
+                <td><span id="printMapel">-</span></td>
             </tr>
             <tr>
-                <td>Bulan</td>
+                <td><strong>Kelas</strong></td>
                 <td>:</td>
-                <td>
-                    <input type="month" id="selectBulan" onchange="gantiBulan()">
-                </td>
+                <td><span id="printKelas">-</span></td>
             </tr>
             <tr>
-                <td>Tapel</td>
+                <td><strong>Semester</strong></td>
                 <td>:</td>
-                <td><input type="text" id="inputTapel" placeholder="2025/2026" onchange="simpanHeaderGlobal()"></td>
+                <td><span id="printSemester">-</span></td>
             </tr>
             <tr>
-                <td>Mapel</td>
+                <td><strong>Tapel</strong></td>
                 <td>:</td>
-                <td><input type="text" id="inputMapel" placeholder="Mata Pelajaran" onchange="simpanMapelKelas()"></td>
+                <td><span id="printTapel">-</span></td>
+            </tr>
+            <tr>
+                <td><strong>Bulan</strong></td>
+                <td>:</td>
+                <td><span id="printBulan">-</span></td>
             </tr>
         </table>
     </div>
 
-    <!-- Panel Input -->
+    <!-- IMPORT MASTER SISWA & TAMBAH PERTEMUAN -->
     <div class="form-container">
-        <strong>1. MASTER DATA SISWA (CUKUP INPUT 1 KALI PER KELAS)</strong>
-        <span id="statusMasterSiswa" class="badge-info">Memuat...</span>
-        <div style="margin-top: 8px;">
-            <div class="form-group">
-                <label>Paste Data Excel (Nama + JK)</label>
-                <textarea id="rawExcel" placeholder="Copy 2 kolom di Excel (Nama & L/P), lalu Paste di sini"></textarea>
-                <div class="hint">*Cukup lakukan 1x per kelas. Data tersimpan permanen.</div>
-            </div>
-            <div class="form-group" style="padding-top: 18px;">
-                <button onclick="simpanMasterSiswaExcel()">+ Simpan / Update Master Siswa</button>
-            </div>
+        <div class="input-group" style="flex: 1; min-width: 300px;">
+            <label>Paste Data Siswa dari Excel (Format: Nama [TAB] L/P):</label>
+            <textarea id="rawExcel" rows="2" placeholder="Contoh:&#10;Ahmad Dahlan	L&#10;Siti Nurhaliza	P"></textarea>
+            <button onclick="simpanMasterSiswaExcel()" style="background-color: #28a745; margin-top: 5px;">Simpan Master Siswa Kelas Ini</button>
         </div>
 
-        <hr style="border: 0; border-top: 1px solid #ccc; margin: 10px 0;">
-
-        <strong>2. INPUT TANGGAL PERTEMUAN (AKAN MUNCUL OTOMATIS DI TABEL)</strong>
-        <div style="margin-top: 8px;">
-            <div class="form-group">
-                <label>Pertemuan Ke-</label>
-                <input type="number" id="setPertemuanKe" min="1" placeholder="Misal: 1">
-            </div>
-            <div class="form-group">
-                <label>Pilih Tanggal</label>
-                <input type="date" id="setTanggalVal">
-            </div>
-            <div class="form-group" style="padding-top: 18px;">
-                <button onclick="setTanggalOtomatis()" style="background-color: #17a2b8;">+ Tambah Pertemuan Ke Tabel</button>
-                <button onclick="window.print()" style="background-color: #007bff;">Cetak/Print</button>
-                <button onclick="hapusSemuaDataKelas()" style="background-color: #dc3545;">Reset Bulan Ini</button>
-            </div>
+        <div class="input-group">
+            <label>Pertemuan Ke-:</label>
+            <input type="number" id="setPertemuanKe" min="1" max="50" style="width: 80px;" placeholder="1">
+        </div>
+        <div class="input-group">
+            <label>Tanggal Pertemuan:</label>
+            <input type="date" id="setTanggalVal">
         </div>
     </div>
 
-    <!-- Tabel Daftar Hadir -->
-    <table class="daftar-hadir">
-        <thead>
-            <tr id="rowHeader1"></tr>
-            <tr id="rowHeader2"></tr>
-        </thead>
-        <tbody id="tabelSiswa"></tbody>
-    </table>
+    <!-- TOMBOL AKSI & OPSI RESET LENGKAP -->
+    <div class="form-container" style="padding-top: 5px;">
+        <button onclick="setTanggalOtomatis()" style="background-color: #17a2b8;">+ Tambah Pertemuan Ke Tabel</button>
+        <button onclick="cetakLaporan()" style="background-color: #007bff;">Cetak / Print</button>
+        <button onclick="hapusSemuaDataKelas()" style="background-color: #ffc107; color: #000;">Reset Bulan Ini</button>
+        <button onclick="hapusMasterSiswaKelasIni()" style="background-color: #dc3545;">Hapus Master Kelas Ini</button>
+        <button onclick="hapusSemuaDataTotal()" style="background-color: #6c757d;">Hapus Semua Data (Reset Total)</button>
+    </div>
+
+    <!-- TABEL MAIN ABSENSI -->
+    <div class="table-responsive">
+        <table class="main-table">
+            <thead>
+                <tr id="rowHeader1"></tr>
+                <tr id="rowHeader2"></tr>
+            </thead>
+            <tbody id="tabelSiswa"></tbody>
+        </table>
+    </div>
+
+    <!-- FOOTER TANDA TANGAN (HANYA MUNCUL SAAT CETAK) -->
+    <div class="print-footer">
+        <div class="signature-box">
+            <span id="printTempatTanggal">..., .............. 20...</span><br>
+            Guru Mata Pelajaran,
+            <div class="signature-space"></div>
+            <strong><span id="printNamaGuru">...................................</span></strong><br>
+            NIP. <span id="printNipGuru">...................................</span>
+        </div>
+        <div style="clear: both;"></div>
+    </div>
 </div>
 
 <script>
-    // ISI DENGAN KONFIGURASI DARI FIREBASE CONSOLE ANDA
+    // KONFIGURASI FIREBASE REALTIME DATABASE
     const firebaseConfig = {
-       const firebaseConfig = {
-  apiKey: "AIzaSyCefTplKVBgaX13JHgcAbtviFAV0X84Zq4",
-  authDomain: "daftar-hadir-4ced5.firebaseapp.com",
-  databaseURL: "https://daftar-hadir-4ced5-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "daftar-hadir-4ced5",
-  storageBucket: "daftar-hadir-4ced5.firebasestorage.app",
-  messagingSenderId: "119351777302",
-  appId: "1:119351777302:web:3993871ced74fa151abd37",
-  measurementId: "G-JBWD0S91PS"
-};
+        apiKey: "AIzaSy...",
+        authDomain: "daftar-hadir-default-rtdb.firebaseapp.com",
+        databaseURL: "https://daftar-hadir-default-rtdb.firebaseio.com/",
+        projectId: "daftar-hadir-default-rtdb",
+        storageBucket: "daftar-hadir-default-rtdb.appspot.com",
+        messagingSenderId: "1234567890",
+        appId: "1:1234567890:web:abcdef..."
+    };
+    
     let db = null;
     try {
         firebase.initializeApp(firebaseConfig);
         db = firebase.database();
-        console.log("Terhubung ke Firebase Realtime Database!");
     } catch(e) {
         console.warn("Firebase Offline / Gagal Terhubung - Menggunakan LocalStorage", e);
     }
@@ -291,7 +441,7 @@
     let activeRefAbsensi = null;
     let activeRefMaster = null;
 
-    let headerGlobalInfo = { sekolah: "", tapel: "" };
+    let headerGlobalInfo = { sekolah: "", tapel: "", semester: "Ganjil", tempat: "", namaGuru: "", nipGuru: "" };
     let mapelPerKelas = {}; 
 
     let masterSiswaKelas = [];
@@ -309,6 +459,10 @@
                     headerGlobalInfo = val;
                     document.getElementById("inputSekolah").value = headerGlobalInfo.sekolah || "";
                     document.getElementById("inputTapel").value = headerGlobalInfo.tapel || "";
+                    document.getElementById("selectSemester").value = headerGlobalInfo.semester || "Ganjil";
+                    document.getElementById("inputTempatCetak").value = headerGlobalInfo.tempat || "";
+                    document.getElementById("inputNamaGuru").value = headerGlobalInfo.namaGuru || "";
+                    document.getElementById("inputNipGuru").value = headerGlobalInfo.nipGuru || "";
                 }
             });
 
@@ -325,6 +479,10 @@
                 headerGlobalInfo = JSON.parse(localGlobal);
                 document.getElementById("inputSekolah").value = headerGlobalInfo.sekolah || "";
                 document.getElementById("inputTapel").value = headerGlobalInfo.tapel || "";
+                document.getElementById("selectSemester").value = headerGlobalInfo.semester || "Ganjil";
+                document.getElementById("inputTempatCetak").value = headerGlobalInfo.tempat || "";
+                document.getElementById("inputNamaGuru").value = headerGlobalInfo.namaGuru || "";
+                document.getElementById("inputNipGuru").value = headerGlobalInfo.nipGuru || "";
             }
 
             const localMapel = localStorage.getItem("mapel_kelas");
@@ -338,6 +496,10 @@
     function simpanHeaderGlobal() {
         headerGlobalInfo.sekolah = document.getElementById("inputSekolah").value;
         headerGlobalInfo.tapel = document.getElementById("inputTapel").value;
+        headerGlobalInfo.semester = document.getElementById("selectSemester").value;
+        headerGlobalInfo.tempat = document.getElementById("inputTempatCetak").value;
+        headerGlobalInfo.namaGuru = document.getElementById("inputNamaGuru").value;
+        headerGlobalInfo.nipGuru = document.getElementById("inputNipGuru").value;
 
         localStorage.setItem("info_global", JSON.stringify(headerGlobalInfo));
         if (db) db.ref('info_global').set(headerGlobalInfo);
@@ -447,16 +609,20 @@
 
         if (listP.length > 0) {
             rowHeader1.innerHTML = `
-                <th rowspan="2" style="width: 4%;">NO</th>
-                <th rowspan="2" style="width: 30%;">NAMA</th>
-                <th rowspan="2" style="width: 4%;">L/P</th>
+                <th rowspan="2" class="col-no">NO</th>
+                <th rowspan="2" class="nama-col">NAMA SISWA</th>
+                <th rowspan="2" class="col-gender">L/P</th>
                 <th colspan="${listP.length}">PERTEMUAN KE-</th>
                 <th colspan="4">JUMLAH</th>
             `;
 
             listP.forEach(p => {
                 const tglFormatted = tglMap[p] ? tglMap[p] : "-";
-                rowHeader2.innerHTML += `<th style="min-width:40px;">${p}<br><span style="font-weight:normal; font-size:10px;">${tglFormatted}</span></th>`;
+                rowHeader2.innerHTML += `
+                    <th class="col-pertemuan">
+                        ${p}<br>
+                        <span style="font-weight:normal; font-size:9px; display:block; line-height:1.1;">${tglFormatted}</span>
+                    </th>`;
             });
 
             rowHeader2.innerHTML += `
@@ -467,9 +633,9 @@
             `;
         } else {
             rowHeader1.innerHTML = `
-                <th style="width: 4%;">NO</th>
-                <th style="width: 30%;">NAMA</th>
-                <th style="width: 4%;">L/P</th>
+                <th class="col-no">NO</th>
+                <th class="nama-col">NAMA SISWA</th>
+                <th class="col-gender">L/P</th>
                 <th class="rekap-col">H</th>
                 <th class="rekap-col">I</th>
                 <th class="rekap-col">S</th>
@@ -500,7 +666,7 @@
                 else if (statusVal === 'A') totalA++;
 
                 kolomPertemuan += `
-                    <td>
+                    <td class="col-pertemuan">
                         <select class="status-select" onchange="updateKehadiran('${s.id}', ${p}, this.value)">
                             <option value="H" ${statusVal === 'H' ? 'selected' : ''}>H</option>
                             <option value="I" ${statusVal === 'I' ? 'selected' : ''}>I</option>
@@ -513,9 +679,9 @@
 
             tbody.innerHTML += `
                 <tr>
-                    <td>${i + 1}</td>
-                    <td class="nama-col">${s.nama}</td>
-                    <td>${s.gender}</td>
+                    <td class="col-no">${i + 1}</td>
+                    <td class="nama-col" title="${s.nama}">${s.nama}</td>
+                    <td class="col-gender">${s.gender}</td>
                     ${kolomPertemuan}
                     <td class="rekap-col">${totalH}</td>
                     <td class="rekap-col">${totalI}</td>
@@ -615,6 +781,38 @@
         }
     }
 
+    // FUNGSI KHUSUS CETAK DENGAN IDENTITAS DAN TANDA TANGAN
+    function cetakLaporan() {
+        // Isi Data Header Cetak
+        document.getElementById("printSekolah").innerText = document.getElementById("inputSekolah").value || "-";
+        document.getElementById("printMapel").innerText = document.getElementById("inputMapel").value || "-";
+        document.getElementById("printKelas").innerText = document.getElementById("selectKelas").value || "-";
+        document.getElementById("printSemester").innerText = document.getElementById("selectSemester").value || "-";
+        document.getElementById("printTapel").innerText = document.getElementById("inputTapel").value || "-";
+        
+        const rawBulan = document.getElementById("selectBulan").value;
+        const namaBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        
+        if (rawBulan) {
+            const [y, m] = rawBulan.split('-');
+            document.getElementById("printBulan").innerText = `${namaBulan[parseInt(m)-1]} ${y}`;
+        } else {
+            document.getElementById("printBulan").innerText = "-";
+        }
+
+        // Isi Data Footer Tanda Tangan
+        const tempat = document.getElementById("inputTempatCetak").value || "..............";
+        const tglSekarang = new Date();
+        const tglFormatted = `${tglSekarang.getDate()} ${namaBulan[tglSekarang.getMonth()]} ${tglSekarang.getFullYear()}`;
+        
+        document.getElementById("printTempatTanggal").innerText = `${tempat}, ${tglFormatted}`;
+        document.getElementById("printNamaGuru").innerText = document.getElementById("inputNamaGuru").value || "...................................";
+        document.getElementById("printNipGuru").innerText = document.getElementById("inputNipGuru").value || "...................................";
+
+        window.print();
+    }
+
+    // --- FUNGSI HAPUS DATA ---
     function hapusSemuaDataKelas() {
         if (confirm(`Yakin ingin mengosongkan tanggal pertemuan & absensi Kelas ${kelasAktif} pada Bulan ${bulanAktif}? (Master nama siswa tidak akan terhapus)`)) {
             dataKelas = { pertemuanList: [], tanggal: {}, kehadiranSiswa: {} };
@@ -622,9 +820,36 @@
         }
     }
 
+    function hapusMasterSiswaKelasIni() {
+        if (confirm(`Yakin ingin MENGHAPUS MASTER SISWA Kelas ${kelasAktif}? (Semua data siswa kelas ini akan terhapus)`)) {
+            masterSiswaKelas = [];
+            localStorage.removeItem(`master_siswa_${kelasAktif}`);
+            if (db) {
+                db.ref(`master_siswa/${kelasAktif}`).remove();
+            }
+            renderTabel();
+            alert(`Master siswa Kelas ${kelasAktif} berhasil dihapus.`);
+        }
+    }
+
+    function hapusSemuaDataTotal() {
+        const konfirmasi = prompt(`Ketik "HAPUS" untuk mengosongkan SELURUH DATA (Master siswa & Absensi semua kelas):`);
+        if (konfirmasi === "HAPUS") {
+            localStorage.clear();
+            if (db) {
+                db.ref('absensi').remove();
+                db.ref('master_siswa').remove();
+                db.ref('mapel_kelas').remove();
+            }
+            alert("Seluruh data berhasil dihapus!");
+            location.reload();
+        }
+    }
+
     // Inisialisasi awal saat aplikasi dibuka
     document.getElementById("setTanggalVal").valueAsDate = new Date();
     document.getElementById("selectBulan").value = bulanAktif;
+    document.getElementById("selectKelas").value = kelasAktif;
     initHeaderListeners();
     muatMasterSiswa();
     muatDataKelasRealtime();
